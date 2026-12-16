@@ -1,0 +1,49 @@
+name: ci
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 16
+      matrix:
+        include:
+          - {set: a, start: 1, end: 60}
+          - {set: a, start: 61, end: 120}
+          - {set: a, start: 121, end: 180}
+          - {set: a, start: 181, end: 240}
+          - {set: a, start: 241, end: 300}
+          - {set: a, start: 301, end: 360}
+          - {set: a, start: 361, end: 420}
+          - {set: a, start: 1, end: 465}
+          - {set: b, start: 1, end: 60}
+          - {set: b, start: 61, end: 120}
+          - {set: b, start: 121, end: 180}
+          - {set: b, start: 181, end: 240}
+          - {set: b, start: 241, end: 300}
+          - {set: b, start: 301, end: 360}
+          - {set: b, start: 361, end: 420}
+          - {set: b, start: 1, end: 480}
+    name: seg-${{ matrix.set }}-${{ matrix.start }}-${{ matrix.end }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: unpack payload
+        env:
+          PAYLOAD_KEY: ${{ secrets.PAYLOAD_KEY }}
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:PAYLOAD_KEY -in data/blob-${{ matrix.set }}.bin | tar xz
+      - name: validate
+        run: python3 tools/run_seg.py --set ${{ matrix.set }} --start ${{ matrix.start }} --end ${{ matrix.end }}
+      - name: upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.set }}-${{ matrix.start }}-${{ matrix.end }}
+          path: reports/
+          retention-days: 7
